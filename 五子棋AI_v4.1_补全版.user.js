@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HullQin 五子棋 AI 自动下棋助手（v4.1 宗师棋力+精准识盘版）
 // @namespace    https://game.hullqin.cn/
-// @version      4.1.0
+// @version      4.1.1
 // @description  宗师棋力引擎 + 真实SVG渐变色亮度识盘 + CTM坐标变换 + 黑白子数异常熔断防盲棋。
 // @author       Gemini
 // @match        https://game.hullqin.cn/wzq*
@@ -2618,9 +2618,9 @@
 
     const ns = 'http://www.w3.org/2000/svg';
     const styles = [
-      { fill: 'rgba(16, 185, 129, 0.28)', stroke: '#10b981', label: '1' },
-      { fill: 'rgba(56, 189, 248, 0.20)', stroke: '#38bdf8', label: '2' },
-      { fill: 'rgba(250, 204, 21, 0.16)', stroke: '#facc15', label: '3' },
+      { fill: 'rgba(20, 20, 22, 0.72)', stroke: '#34d399', text: '#6ee7b7', label: '1' },
+      { fill: 'rgba(20, 20, 22, 0.56)', stroke: '#60a5fa', text: '#93c5fd', label: '2' },
+      { fill: 'rgba(20, 20, 22, 0.44)', stroke: '#a1a1aa', text: '#e4e4e7', label: '3' },
     ];
 
     top3.forEach((m, i) => {
@@ -2628,10 +2628,10 @@
       const ring = document.createElementNS(ns, 'circle');
       ring.setAttribute('cx', geom.xs[m.c]);
       ring.setAttribute('cy', geom.ys[m.r]);
-      ring.setAttribute('r', (geom.step * (i === 0 ? 0.42 : 0.34)).toFixed(2));
+      ring.setAttribute('r', (geom.step * (i === 0 ? 0.41 : 0.34)).toFixed(2));
       ring.setAttribute('fill', st.fill);
       ring.setAttribute('stroke', st.stroke);
-      ring.setAttribute('stroke-width', Math.max(1.4, geom.step * 0.075).toFixed(2));
+      ring.setAttribute('stroke-width', Math.max(1.5, geom.step * (i === 0 ? 0.08 : 0.065)).toFixed(2));
       ring.setAttribute('pointer-events', 'none');
       ring.dataset.wzqAiHint = '1';
       svg.appendChild(ring);
@@ -2640,9 +2640,10 @@
       txt.setAttribute('x', geom.xs[m.c]);
       txt.setAttribute('y', geom.ys[m.r] + geom.step * 0.13);
       txt.setAttribute('text-anchor', 'middle');
-      txt.setAttribute('font-size', (geom.step * 0.38).toFixed(1));
+      txt.setAttribute('font-family', 'Inter, ui-monospace, SFMono-Regular, Menlo, sans-serif');
+      txt.setAttribute('font-size', (geom.step * (i === 0 ? 0.4 : 0.34)).toFixed(1));
       txt.setAttribute('font-weight', '700');
-      txt.setAttribute('fill', st.stroke);
+      txt.setAttribute('fill', st.text);
       txt.setAttribute('pointer-events', 'none');
       txt.textContent = st.label;
       txt.dataset.wzqAiHint = '1';
@@ -2869,25 +2870,27 @@
         position: fixed;
         top: 16px;
         right: 16px;
-        width: 304px;
+        width: 312px;
         max-width: calc(100vw - 24px);
         max-height: calc(100vh - 24px);
         z-index: 2147483646;
         overflow: hidden auto;
-        color: #f1f5f9;
-        background: rgba(15, 23, 42, 0.95);
-        -webkit-backdrop-filter: blur(14px);
-        backdrop-filter: blur(14px);
-        border: 1px solid rgba(148, 163, 184, 0.26);
-        border-radius: 14px;
-        box-shadow: 0 18px 44px rgba(15, 23, 42, 0.46);
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+        color: #f4f4f5;
+        background: rgba(20, 20, 22, 0.94);
+        -webkit-backdrop-filter: blur(22px) saturate(160%);
+        backdrop-filter: blur(22px) saturate(160%);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 16px;
+        box-shadow: 0 24px 64px -12px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
         font-size: 12px;
         line-height: 1.5;
         text-align: left;
         letter-spacing: 0;
         user-select: none;
         box-sizing: border-box;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
       }
       #wzq-ai-panel *,
       #wzq-ai-panel *::before,
@@ -2895,7 +2898,7 @@
         box-sizing: border-box;
       }
       #wzq-ai-panel.wzq-collapsed {
-        width: 244px;
+        width: 248px;
       }
       #wzq-ai-panel.wzq-collapsed .wzq-ai-body {
         display: none;
@@ -2905,12 +2908,13 @@
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        padding: 11px 12px 4px 13px;
+        padding: 11px 12px 10px 13px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
       }
       #wzq-ai-panel .wzq-ai-brand {
         display: flex;
         align-items: center;
-        gap: 7px;
+        gap: 8px;
         min-width: 0;
         white-space: nowrap;
       }
@@ -2918,240 +2922,294 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 23px;
-        height: 23px;
-        flex: 0 0 23px;
+        width: 24px;
+        height: 24px;
+        flex: 0 0 24px;
         border-radius: 7px;
-        color: #052e2b;
-        background: linear-gradient(135deg, #6ee7b7, #38bdf8);
-        font-size: 12px;
-        font-weight: 800;
-        box-shadow: 0 2px 8px rgba(56, 189, 248, 0.2);
+        color: #f4f4f5;
+        background: rgba(255, 255, 255, 0.07);
+        border: 1px solid rgba(255, 255, 255, 0.1);
       }
       #wzq-ai-panel .wzq-ai-name {
-        color: #f8fafc;
+        color: #f4f4f5;
         font-size: 13px;
-        font-weight: 700;
-        letter-spacing: 0.01em;
+        font-weight: 600;
+        letter-spacing: -0.01em;
       }
       #wzq-ai-panel .wzq-ai-version {
-        padding: 1px 5px;
-        border-radius: 5px;
-        color: #7dd3fc;
-        background: rgba(56, 189, 248, 0.12);
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        padding: 1px 6px;
+        border-radius: 999px;
+        color: #a1a1aa;
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        font-family: "JetBrains Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
         font-size: 10px;
+        font-weight: 500;
       }
       #wzq-ai-panel button {
         font: inherit;
       }
       #wzq-ai-panel .wzq-ai-minimize {
         flex: 0 0 auto;
-        padding: 3px 9px;
-        border: 1px solid rgba(148, 163, 184, 0.22);
-        border-radius: 7px;
-        color: #cbd5e1;
-        background: rgba(148, 163, 184, 0.09);
+        padding: 3px 10px;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 8px;
+        color: #a1a1aa;
+        background: rgba(255, 255, 255, 0.045);
+        font-size: 11px;
+        font-weight: 500;
         cursor: pointer;
         line-height: 1.5;
+        transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
       }
       #wzq-ai-panel .wzq-ai-minimize:hover {
-        color: #f8fafc;
-        background: rgba(148, 163, 184, 0.18);
+        color: #f4f4f5;
+        background: rgba(255, 255, 255, 0.1);
+        border-color: rgba(255, 255, 255, 0.16);
       }
       #wzq-ai-panel .wzq-ai-summary {
         display: flex;
-        align-items: flex-start;
-        gap: 7px;
-        padding: 2px 13px 11px;
-        color: #cbd5e1;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 13px;
+        color: #d4d4d8;
         font-size: 12px;
-        line-height: 1.55;
+        line-height: 1.45;
         word-break: break-word;
       }
       #wzq-ai-panel .wzq-ai-dot {
         width: 7px;
         height: 7px;
-        margin-top: 5px;
         flex: 0 0 7px;
         border-radius: 50%;
-        background: #94a3b8;
-        box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.1);
+        background: #71717a;
+        box-shadow: 0 0 0 3px rgba(113, 113, 122, 0.16);
+        transition: background 160ms ease, box-shadow 160ms ease;
       }
       #wzq-ai-panel[data-tone="active"] .wzq-ai-dot {
-        background: #38bdf8;
-        box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14);
+        background: #60a5fa;
+        box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.18);
         animation: wzq-ai-pulse 1.3s ease-in-out infinite;
       }
       #wzq-ai-panel[data-tone="success"] .wzq-ai-dot {
         background: #34d399;
-        box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.14);
+        box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.16);
       }
       #wzq-ai-panel[data-tone="error"] .wzq-ai-dot {
-        background: #fb7185;
-        box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.14);
+        background: #f87171;
+        box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.16);
       }
       @keyframes wzq-ai-pulse {
         0%, 100% { opacity: 1; }
-        50% { opacity: 0.45; }
+        50% { opacity: 0.4; }
       }
       @media (prefers-reduced-motion: reduce) {
         #wzq-ai-panel .wzq-ai-dot { animation: none !important; }
       }
       #wzq-ai-panel .wzq-ai-body {
-        padding: 0 12px 12px;
+        padding: 0 12px 13px;
       }
       #wzq-ai-panel .wzq-ai-result {
-        padding: 10px 11px 9px;
-        border: 1px solid rgba(148, 163, 184, 0.13);
-        border-radius: 10px;
-        background: linear-gradient(145deg, rgba(30, 41, 59, 0.88), rgba(15, 23, 42, 0.55));
+        padding: 11px 12px 10px;
+        border: 1px solid rgba(255, 255, 255, 0.065);
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.03);
       }
       #wzq-ai-panel .wzq-ai-caption,
       #wzq-ai-panel .wzq-ai-field > span {
-        color: #94a3b8;
-        font-size: 10px;
-        letter-spacing: 0.05em;
+        color: #71717a;
+        font-size: 10.5px;
+        font-weight: 500;
+        letter-spacing: 0.03em;
       }
       #wzq-ai-panel .wzq-ai-tactic {
-        margin-top: 2px;
-        color: #f8fafc;
+        margin-top: 3px;
+        color: #f4f4f5;
         font-size: 14px;
-        font-weight: 700;
-        line-height: 1.55;
+        font-weight: 600;
+        line-height: 1.5;
+        letter-spacing: -0.01em;
         word-break: break-word;
       }
       #wzq-ai-panel .wzq-ai-stats {
-        margin-top: 3px;
-        color: #94a3b8;
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-        font-size: 10px;
-        line-height: 1.55;
+        margin-top: 4px;
+        color: #a1a1aa;
+        font-family: "JetBrains Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 10.5px;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.5;
         word-break: break-word;
       }
       #wzq-ai-panel .wzq-ai-grid {
         display: grid;
         grid-template-columns: 1fr 1fr;
-        gap: 8px 8px;
-        margin-top: 10px;
+        gap: 9px 8px;
+        margin-top: 11px;
       }
       #wzq-ai-panel .wzq-ai-field {
         display: flex;
         flex-direction: column;
-        gap: 3px;
+        gap: 4px;
         min-width: 0;
         margin: 0;
       }
       #wzq-ai-panel select {
         width: 100%;
-        height: 30px;
+        height: 31px;
         margin: 0;
-        padding: 0 24px 0 8px;
-        border: 1px solid rgba(148, 163, 184, 0.22);
-        border-radius: 7px;
-        color: #e2e8f0;
-        background-color: rgba(30, 41, 59, 0.94);
+        padding: 0 24px 0 9px;
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        border-radius: 9px;
+        color: #f4f4f5;
+        background-color: rgba(0, 0, 0, 0.32);
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 8px center;
+        -webkit-appearance: none;
+        appearance: none;
         font: inherit;
-        font-size: 11px;
-        line-height: 28px;
+        font-size: 11.5px;
+        line-height: 29px;
         outline: none;
         cursor: pointer;
+        transition: border-color 140ms ease, background-color 140ms ease;
+      }
+      #wzq-ai-panel select:hover {
+        border-color: rgba(255, 255, 255, 0.18);
+        background-color: rgba(255, 255, 255, 0.05);
       }
       #wzq-ai-panel select:focus-visible,
       #wzq-ai-panel button:focus-visible,
       #wzq-ai-panel input:focus-visible {
-        outline: 2px solid #38bdf8;
+        outline: 2px solid #60a5fa;
         outline-offset: 1px;
       }
       #wzq-ai-panel select option {
-        color: #e2e8f0;
-        background: #1e293b;
+        color: #f4f4f5;
+        background: #18181b;
       }
       #wzq-ai-panel .wzq-ai-desc {
-        margin-top: 7px;
-        color: #94a3b8;
-        font-size: 10px;
-        line-height: 1.55;
+        margin-top: 8px;
+        color: #71717a;
+        font-size: 10.5px;
+        line-height: 1.5;
       }
       #wzq-ai-panel .wzq-ai-switches {
         display: grid;
         grid-template-columns: 1fr 1fr;
-        gap: 6px 8px;
+        gap: 8px 10px;
         margin-top: 10px;
-        padding: 9px 10px;
-        border: 1px solid rgba(148, 163, 184, 0.12);
-        border-radius: 9px;
-        background: rgba(30, 41, 59, 0.46);
+        padding: 10px 11px;
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.025);
       }
       #wzq-ai-panel .wzq-ai-check {
         display: inline-flex;
         align-items: center;
-        gap: 5px;
+        gap: 7px;
         min-width: 0;
         margin: 0;
-        color: #cbd5e1;
-        font-size: 11px;
-        line-height: 1.6;
+        color: #d4d4d8;
+        font-size: 11.5px;
+        line-height: 1.4;
         white-space: nowrap;
         cursor: pointer;
       }
       #wzq-ai-panel .wzq-ai-check input {
-        width: 13px;
-        height: 13px;
+        position: relative;
+        -webkit-appearance: none;
+        appearance: none;
+        width: 28px;
+        height: 16px;
         margin: 0;
-        flex: 0 0 13px;
-        accent-color: #34d399;
+        flex: 0 0 28px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.13);
+        border: 1px solid rgba(255, 255, 255, 0.08);
         cursor: pointer;
+        transition: background 160ms ease, border-color 160ms ease;
+      }
+      #wzq-ai-panel .wzq-ai-check input::after {
+        content: "";
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #d4d4d8;
+        transition: transform 160ms cubic-bezier(.22, 1, .36, 1), background 160ms ease;
+      }
+      #wzq-ai-panel .wzq-ai-check input:checked {
+        background: #3b82f6;
+        border-color: #3b82f6;
+      }
+      #wzq-ai-panel .wzq-ai-check input:checked::after {
+        transform: translateX(12px);
+        background: #ffffff;
       }
       #wzq-ai-panel .wzq-ai-auto {
-        color: #6ee7b7;
-        font-weight: 700;
+        color: #f4f4f5;
+        font-weight: 600;
+      }
+      #wzq-ai-panel .wzq-ai-auto input:checked {
+        background: #10b981;
+        border-color: #10b981;
       }
       #wzq-ai-panel .wzq-ai-footer {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        margin-top: 10px;
+        margin-top: 11px;
+        padding-top: 10px;
+        border-top: 1px solid rgba(255, 255, 255, 0.06);
       }
       #wzq-ai-panel .wzq-ai-count {
-        color: #94a3b8;
-        font-size: 10px;
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        color: #71717a;
+        font-size: 11px;
+        font-family: "JetBrains Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-variant-numeric: tabular-nums;
         white-space: nowrap;
       }
       #wzq-ai-panel .wzq-ai-count b {
-        color: #cbd5e1;
+        color: #e4e4e7;
         font-weight: 600;
       }
       #wzq-ai-panel .wzq-ai-recalc {
-        padding: 4px 10px;
-        border: 1px solid rgba(56, 189, 248, 0.24);
-        border-radius: 7px;
-        color: #7dd3fc;
-        background: rgba(56, 189, 248, 0.1);
-        font-size: 11px;
+        padding: 5px 12px;
+        border: 1px solid transparent;
+        border-radius: 9px;
+        color: #09090b;
+        background: #f4f4f5;
+        font-size: 11.5px;
+        font-weight: 600;
         cursor: pointer;
         white-space: nowrap;
+        transition: background 140ms ease, opacity 140ms ease, transform 100ms ease;
       }
       #wzq-ai-panel .wzq-ai-recalc:hover:not(:disabled) {
-        background: rgba(56, 189, 248, 0.19);
+        background: #ffffff;
+      }
+      #wzq-ai-panel .wzq-ai-recalc:active:not(:disabled) {
+        transform: scale(0.97);
       }
       #wzq-ai-panel .wzq-ai-recalc:disabled {
-        opacity: 0.55;
+        opacity: 0.48;
         cursor: default;
       }
       #wzq-ai-panel .wzq-ai-note {
         margin-top: 8px;
-        color: #64748b;
-        font-size: 10px;
-        line-height: 1.6;
+        color: #52525b;
+        font-size: 10.5px;
+        line-height: 1.55;
       }
       @media (max-width: 480px) {
         #wzq-ai-panel {
           top: 8px;
           right: 8px;
-          width: 286px;
+          width: 292px;
           max-width: calc(100vw - 16px);
           max-height: calc(100vh - 16px);
         }
@@ -3165,7 +3223,14 @@
     panel.innerHTML = `
       <div class="wzq-ai-head">
         <div class="wzq-ai-brand">
-          <span class="wzq-ai-badge">棋</span>
+          <span class="wzq-ai-badge" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+              <circle cx="8" cy="8" r="3.2" fill="#f4f4f5"/>
+              <circle cx="16" cy="16" r="3.2" stroke="#60a5fa" stroke-width="1.8"/>
+              <line x1="4" y1="16" x2="10" y2="16" stroke="rgba(255,255,255,.32)" stroke-width="1.5" stroke-linecap="round"/>
+              <line x1="14" y1="8" x2="20" y2="8" stroke="rgba(255,255,255,.32)" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </span>
           <span class="wzq-ai-name">五子棋 AI 助手</span>
           <span class="wzq-ai-version">v4.1</span>
         </div>
@@ -3239,10 +3304,10 @@
           </label>
         </div>
         <div class="wzq-ai-footer">
-          <span class="wzq-ai-count">盘面：<b id="wzq-ai-count">黑 0 / 白 0</b></span>
+          <span class="wzq-ai-count">盘面 <b id="wzq-ai-count">黑 0 / 白 0</b></span>
           <button type="button" id="wzq-ai-recalc" class="wzq-ai-recalc">重新计算</button>
         </div>
-        <div class="wzq-ai-note">默认只显示建议；开启“自动下棋”后才会自动落子。可在对局中随时关闭。</div>
+        <div class="wzq-ai-note">默认仅显示建议；开启「自动下棋」后自动落子，可随时关闭。</div>
       </div>
     `;
     document.body.appendChild(panel);
