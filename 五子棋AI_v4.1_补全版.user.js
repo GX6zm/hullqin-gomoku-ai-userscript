@@ -1,7 +1,11 @@
 // ==UserScript==
 // @name         HullQin 五子棋 AI 自动下棋助手（v4.1 宗师棋力+精准识盘版）
 // @namespace    https://game.hullqin.cn/
-// @version      4.1.1
+// @homepageURL  https://github.com/GX6zm/hullqin-gomoku-ai-userscript
+// @supportURL   https://github.com/GX6zm/hullqin-gomoku-ai-userscript/issues
+// @updateURL    https://raw.githubusercontent.com/GX6zm/hullqin-gomoku-ai-userscript/main/%E4%BA%94%E5%AD%90%E6%A3%8BAI_v4.1_%E8%A1%A5%E5%85%A8%E7%89%88.user.js
+// @downloadURL  https://raw.githubusercontent.com/GX6zm/hullqin-gomoku-ai-userscript/main/%E4%BA%94%E5%AD%90%E6%A3%8BAI_v4.1_%E8%A1%A5%E5%85%A8%E7%89%88.user.js
+// @version      4.2.0
 // @description  宗师棋力引擎 + 真实SVG渐变色亮度识盘 + CTM坐标变换 + 黑白子数异常熔断防盲棋。
 // @author       Gemini
 // @match        https://game.hullqin.cn/wzq*
@@ -1163,10 +1167,15 @@
 
     // 3.7 VCF 算杀
     let vcfNodes = 0;
+    let vcfAborted = false;
 
     function searchVCF(attacker, depth, deadline) {
       vcfNodes++;
-      if (depth <= 0 || ((vcfNodes & 63) === 0 && performance.now() > deadline)) return -1;
+      if (depth <= 0) return -1;
+      if ((vcfNodes & 63) === 0 && performance.now() > deadline) {
+        vcfAborted = true;
+        return -1;
+      }
 
       const defender = attacker === BLACK_C ? WHITE_C : BLACK_C;
       const win = findWinMove(attacker);
@@ -1248,6 +1257,7 @@
         unmakeMove(blockIdx, defender);
         unmakeMove(mIdx, attacker);
 
+        if (vcfAborted) return -1;
         if (res !== -1) {
           vcfGenArr[slot] = vcfGen;
           vcfKeyHi[slot] = kHi;
@@ -1258,17 +1268,21 @@
         }
       }
 
-      vcfGenArr[slot] = vcfGen;
-      vcfKeyHi[slot] = kHi;
-      vcfKeyLo[slot] = kLo;
-      vcfDepthArr[slot] = depth;
-      vcfResArr[slot] = -1;
+      if (!vcfAborted) {
+        vcfGenArr[slot] = vcfGen;
+        vcfKeyHi[slot] = kHi;
+        vcfKeyLo[slot] = kLo;
+        vcfDepthArr[slot] = depth;
+        vcfResArr[slot] = -1;
+      }
       return -1;
     }
 
     // 3.8 完备 VCT 算杀
     let vctNodes = 0;
     let vctAborted = false;
+    const vctSeen = new Uint32Array(CELLS);
+    let vctSeenStamp = 0;
 
     function vctAttacker(attacker, depth, deadline) {
       vctNodes++;
@@ -1282,7 +1296,12 @@
       if (win !== -1) return win;
       if (findWinMove(defender) !== -1) return -1;
 
+      vcfAborted = false;
       const vcfTry = searchVCF(attacker, 14, deadline);
+      if (vcfAborted) {
+        vctAborted = true;
+        return -1;
+      }
       if (vcfTry !== -1) return vcfTry;
       if (depth <= 0) return -1;
 
@@ -1381,7 +1400,11 @@
       const defMeta = defender === BLACK_C ? metaB : metaW;
       const defScore = defender === BLACK_C ? scoreB : scoreW;
       const attScore = attacker === BLACK_C ? scoreB : scoreW;
-      const seen = new Uint8Array(CELLS);
+      if (++vctSeenStamp === 0xffffffff) {
+        vctSeen.fill(0);
+        vctSeenStamp = 1;
+      }
+      const stamp = vctSeenStamp;
       const defenses = [];
       const r = (lastAttMove / N) | 0;
       const c = lastAttMove - r * N;
@@ -1397,8 +1420,8 @@
             if (nr < 0 || nr >= N || nc < 0 || nc >= N) break;
             const nIdx = nr * N + nc;
             if (board[nIdx] === defender) break;
-            if (board[nIdx] === EMPTY_C && !seen[nIdx]) {
-              seen[nIdx] = 1;
+            if (board[nIdx] === EMPTY_C && vctSeen[nIdx] !== stamp) {
+              vctSeen[nIdx] = stamp;
               defenses.push(nIdx);
             }
           }
@@ -1406,11 +1429,11 @@
       }
 
       for (let idx = 0; idx < CELLS; idx++) {
-        if (seen[idx] || board[idx] !== EMPTY_C || nearCount[idx] === 0) continue;
+        if (vctSeen[idx] === stamp || board[idx] !== EMPTY_C || nearCount[idx] === 0) continue;
         const dm = defMeta[idx];
         if (dm & 256) continue;
         if (dm & 2 || ((dm >> 2) & 3) >= 1) {
-          seen[idx] = 1;
+          vctSeen[idx] = stamp;
           defenses.push(idx);
         }
       }
@@ -1481,12 +1504,16 @@
           } else if (!(opM[oppBlock] & 1)) {
             makeMove(oppBlock, oppColor);
             if (countWinMoves(oppColor) >> 9 === 0) {
-              isSafe = searchVCF(oppColor, oppVcfDepth, performance.now() + 18) === -1;
+              vcfAborted = false;
+              const oppVcf = searchVCF(oppColor, oppVcfDepth, Math.min(deadline, performance.now() + 24));
+              isSafe = !vcfAborted && oppVcf === -1;
             }
             unmakeMove(oppBlock, oppColor);
           }
         } else {
-          isSafe = searchVCF(oppColor, oppVcfDepth, performance.now() + 18) === -1;
+          vcfAborted = false;
+          const oppVcf = searchVCF(oppColor, oppVcfDepth, Math.min(deadline, performance.now() + 24));
+          isSafe = !vcfAborted && oppVcf === -1;
         }
 
         unmakeMove(mIdx, myColor);
@@ -1496,10 +1523,13 @@
     }
 
     // 3.10 PVS + LMR + 单应延伸 + CounterMove
-    const killer1 = new Int16Array(40);
-    const killer2 = new Int16Array(40);
+    const MAX_PLY = 48;
+    const killer1 = new Int16Array(MAX_PLY);
+    const killer2 = new Int16Array(MAX_PLY);
     const counterMove = new Int16Array(CELLS + 1);
     const historyScore = [null, new Int32Array(CELLS), new Int32Array(CELLS)];
+    const moveIdxBuf = Array.from({ length: MAX_PLY }, () => new Int16Array(CELLS));
+    const movePrioBuf = Array.from({ length: MAX_PLY }, () => new Float64Array(CELLS));
     let searchNodes = 0;
     let searchAborted = false;
 
@@ -1515,13 +1545,16 @@
       return val;
     }
 
-    function generateOrderedMoves(color, ply, ttBest, lastMove, limit) {
+    function generateOrderedMoves(color, ply, ttBest, lastMove, limit, outIdx) {
       const opp = color === BLACK_C ? WHITE_C : BLACK_C;
       const myS = color === BLACK_C ? scoreB : scoreW;
       const opS = opp === BLACK_C ? scoreB : scoreW;
       const myM = color === BLACK_C ? metaB : metaW;
       const opM = opp === BLACK_C ? metaB : metaW;
       const hist = historyScore[color];
+      const safePly = ply < MAX_PLY ? ply : MAX_PLY - 1;
+      const idxArr = outIdx || moveIdxBuf[safePly];
+      const prioArr = movePrioBuf[safePly];
 
       let oppUrgent = false;
       for (let idx = 0; idx < CELLS; idx++) {
@@ -1533,10 +1566,12 @@
         }
       }
 
-      const moves = [];
-      const k1 = killer1[ply];
-      const k2 = killer2[ply];
+      let n = 0;
+      const k1 = killer1[safePly];
+      const k2 = killer2[safePly];
       const cm = lastMove >= 0 ? counterMove[lastMove] : -1;
+      const atkW = activeCfg.attackWeight;
+      const defW = activeCfg.defenseWeight;
 
       for (let idx = 0; idx < CELLS; idx++) {
         if (board[idx] !== EMPTY_C || nearCount[idx] === 0) continue;
@@ -1550,28 +1585,46 @@
           if (!canCounter && !canDefend) continue;
         }
 
-        let prio = myS[idx] * activeCfg.attackWeight + opS[idx] * activeCfg.defenseWeight + (hist[idx] >> 2);
+        let prio = myS[idx] * atkW + opS[idx] * defW + (hist[idx] >> 2);
         if (idx === ttBest) prio += 60000000;
         else if (mm & 512) prio += 14000000;
         else if (om & 512) prio += 12000000;
         else if (idx === k1) prio += 24000;
         else if (idx === cm) prio += 18000;
         else if (idx === k2) prio += 14000;
-        moves.push({ idx, prio });
+        idxArr[n] = idx;
+        prioArr[n] = prio;
+        n++;
       }
 
-      if (moves.length === 0 && oppUrgent) {
+      if (n === 0 && oppUrgent) {
         for (let idx = 0; idx < CELLS; idx++) {
           if (board[idx] !== EMPTY_C || nearCount[idx] === 0 || myM[idx] & 256) continue;
-          moves.push({ idx, prio: myS[idx] + opS[idx] });
+          idxArr[n] = idx;
+          prioArr[n] = myS[idx] + opS[idx];
+          n++;
         }
       }
 
-      moves.sort((a, b) => b.prio - a.prio);
-      const len = moves.length < limit ? moves.length : limit;
-      const out = new Int16Array(len);
-      for (let i = 0; i < len; i++) out[i] = moves[i].idx;
-      return out;
+      const len = n < limit ? n : limit;
+      for (let i = 0; i < len; i++) {
+        let bestPos = i;
+        let bestP = prioArr[i];
+        for (let j = i + 1; j < n; j++) {
+          if (prioArr[j] > bestP) {
+            bestP = prioArr[j];
+            bestPos = j;
+          }
+        }
+        if (bestPos !== i) {
+          const ti = idxArr[i];
+          idxArr[i] = idxArr[bestPos];
+          idxArr[bestPos] = ti;
+          prioArr[bestPos] = prioArr[i];
+          prioArr[i] = bestP;
+        }
+      }
+      return len;
     }
 
     function pvs(depth, ply, alpha, beta, color, rootColor, extLeft, lastMove, deadline) {
@@ -1637,8 +1690,10 @@
       }
 
       const limit = depth >= 6 ? 15 : depth >= 4 ? 12 : depth >= 2 ? 10 : 8;
-      const moves = generateOrderedMoves(color, ply, ttBest, lastMove, limit);
-      if (moves.length === 0) return evaluateLeaf(color, rootColor, ply);
+      const safePly = ply < MAX_PLY ? ply : MAX_PLY - 1;
+      const moves = ply < MAX_PLY ? moveIdxBuf[ply] : new Int16Array(CELLS);
+      const moveLen = generateOrderedMoves(color, ply, ttBest, lastMove, limit, moves);
+      if (moveLen === 0) return evaluateLeaf(color, rootColor, ply);
 
       const canFutility = depth <= 2 && alpha > -MATE_BOUND && beta < MATE_BOUND;
       const staticEval = canFutility ? evaluateLeaf(color, rootColor, ply) : 0;
@@ -1648,7 +1703,7 @@
       let bestMove = moves[0];
       let bestVal = -INF_SCORE;
 
-      for (let i = 0; i < moves.length; i++) {
+      for (let i = 0; i < moveLen; i++) {
         const mIdx = moves[i];
         const mm = myM[mIdx];
         const om = opM[mIdx];
@@ -1697,9 +1752,9 @@
         }
         if (val > alpha) alpha = val;
         if (alpha >= beta) {
-          if (killer1[ply] !== mIdx) {
-            killer2[ply] = killer1[ply];
-            killer1[ply] = mIdx;
+          if (killer1[safePly] !== mIdx) {
+            killer2[safePly] = killer1[safePly];
+            killer1[safePly] = mIdx;
           }
           if (lastMove >= 0) counterMove[lastMove] = mIdx;
           historyScore[color][mIdx] += depth * depth * 16;
@@ -1796,20 +1851,24 @@
       }
       const oppWin = findWinMove(oppColor);
       if (oppWin !== -1) {
-        return {
-          r: (oppWin / N) | 0,
-          c: oppWin % N,
-          score: WIN_SCORE - 1,
-          reason: '必防对手冲四/活四',
-          modeTag,
-          depth: 1,
-          nodes: 1,
-          ms: Math.round(performance.now() - startTime),
-          top3: [{ r: (oppWin / N) | 0, c: oppWin % N, score: WIN_SCORE - 1 }],
-        };
+        const myMetaArr = myColor === BLACK_C ? metaB : metaW;
+        if (!(renjuForbidden && myColor === BLACK_C && (myMetaArr[oppWin] & 256))) {
+          return {
+            r: (oppWin / N) | 0,
+            c: oppWin % N,
+            score: WIN_SCORE - 1,
+            reason: '必防对手冲四/活四',
+            modeTag,
+            depth: 1,
+            nodes: 1,
+            ms: Math.round(performance.now() - startTime),
+            top3: [{ r: (oppWin / N) | 0, c: oppWin % N, score: WIN_SCORE - 1 }],
+          };
+        }
       }
 
       vcfNodes = 0;
+      vcfAborted = false;
       const vcfIdx = searchVCF(myColor, cfg.vcfDepth, startTime + Math.min(260, thinkMs * 0.2));
       if (vcfIdx !== -1) {
         return {
@@ -1841,6 +1900,7 @@
       let oppHasVcfNow = false;
       let vcfSafeList = null;
       if (cfg.oppVcfDepth > 0) {
+        vcfAborted = false;
         const oppVcfIdx = searchVCF(oppColor, cfg.oppVcfDepth, performance.now() + 65);
         if (oppVcfIdx !== -1) {
           oppHasVcfNow = true;
@@ -1856,9 +1916,13 @@
         historyScore[2][i] >>= 2;
       }
       searchNodes = 0;
-      const rootMoves = vcfSafeList
-        ? Int16Array.from(vcfSafeList)
-        : generateOrderedMoves(myColor, 0, -1, -1, 18);
+      let rootMoves;
+      if (vcfSafeList) {
+        rootMoves = Int16Array.from(vcfSafeList);
+      } else {
+        const rootLen = generateOrderedMoves(myColor, 0, -1, -1, 18, moveIdxBuf[0]);
+        rootMoves = moveIdxBuf[0].slice(0, rootLen);
+      }
       if (rootMoves.length === 0) {
         return { r: 7, c: 7, score: 0, reason: '默认天元', modeTag, depth: 0, nodes: 0, ms: 0, top3: [] };
       }
@@ -2117,15 +2181,23 @@
     return { x: 0, y: 0, width: rect.width, height: rect.height };
   }
 
+  const svgGeomCache = new WeakMap();
+
   function extractGridGeometry(svg) {
     const vb = getSvgViewBox(svg);
+    const lines = svg.querySelectorAll('line');
+    const paths = lines.length < SIZE * 2 ? svg.querySelectorAll('path') : null;
+    const cacheKey = `${vb.x}|${vb.y}|${vb.width}|${vb.height}|${lines.length}|${paths ? paths.length : -1}`;
+    const cached = svgGeomCache.get(svg);
+    if (cached && cached.key === cacheKey) return cached.geom;
+
     const minLineLen = Math.min(vb.width, vb.height) * 0.4;
     const eps = Math.max(0.05, Math.min(vb.width, vb.height) * 0.002);
     const xsSet = [];
     const ysSet = [];
 
     // 1. 解析 <line> 网格线（采用相对比例阈值，兼容任意 viewBox 尺寸）
-    for (const ln of svg.querySelectorAll('line')) {
+    for (const ln of lines) {
       const x1 = parseFloat(ln.getAttribute('x1'));
       const y1 = parseFloat(ln.getAttribute('y1'));
       const x2 = parseFloat(ln.getAttribute('x2'));
@@ -2138,7 +2210,7 @@
 
     // 2. 兼容使用 <path> 绘制网格线的棋盘
     if (xsSet.length < SIZE || ysSet.length < SIZE) {
-      for (const path of svg.querySelectorAll('path')) {
+      for (const path of paths || svg.querySelectorAll('path')) {
         const d = path.getAttribute('d') || '';
         const segs = d.match(
           /[Mm]\s*[-+]?[\d.]+\s*[,\s]\s*[-+]?[\d.]+\s*[LlHhVv]\s*[-+]?[\d.]+(?:\s*[,\s]\s*[-+]?[\d.]+)?/g
@@ -2188,17 +2260,20 @@
     if (xs.length === SIZE + 2) xs = xs.slice(1, SIZE + 1);
     if (ys.length === SIZE + 2) ys = ys.slice(1, SIZE + 1);
 
+    let geom;
     if (xs.length === SIZE && ys.length === SIZE) {
       const stepX = (xs[SIZE - 1] - xs[0]) / (SIZE - 1);
       const stepY = (ys[SIZE - 1] - ys[0]) / (SIZE - 1);
-      return { xs, ys, step: (stepX + stepY) / 2, exact: true };
+      geom = { xs, ys, step: (stepX + stepY) / 2, exact: true };
+    } else {
+      const stepX = vb.width / (SIZE + 1);
+      const stepY = vb.height / (SIZE + 1);
+      xs = Array.from({ length: SIZE }, (_, i) => vb.x + stepX * (i + 1));
+      ys = Array.from({ length: SIZE }, (_, i) => vb.y + stepY * (i + 1));
+      geom = { xs, ys, step: (stepX + stepY) / 2, exact: false };
     }
-
-    const stepX = vb.width / (SIZE + 1);
-    const stepY = vb.height / (SIZE + 1);
-    xs = Array.from({ length: SIZE }, (_, i) => vb.x + stepX * (i + 1));
-    ys = Array.from({ length: SIZE }, (_, i) => vb.y + stepY * (i + 1));
-    return { xs, ys, step: (stepX + stepY) / 2, exact: false };
+    svgGeomCache.set(svg, { key: cacheKey, geom });
+    return geom;
   }
 
   function parseCssColorLuma(colorStr) {
@@ -2236,6 +2311,8 @@
     return -1;
   }
 
+  const svgGradCache = new WeakMap();
+
   // 真实解析 SVG 渐变（radialGradient / linearGradient）<stop> 亮度
   function parseStoneColor(svg, el) {
     const rawFillOrig = (
@@ -2248,10 +2325,18 @@
     const rawFillLower = rawFillOrig.toLowerCase();
     if (rawFillLower === 'none' || rawFillLower === 'transparent') return EMPTY;
 
-    // 1. 优先解析 url(#gradientId) 的真实渐变 stop 颜色
+    // 1. 优先解析 url(#gradientId) 的真实渐变 stop 颜色（按 SVG 缓存）
     const urlMatch = rawFillOrig.match(/url\(\s*['"]?[^#'"]*#([^'")\s]+)['"]?\s*\)/i);
     if (urlMatch) {
       const gradId = urlMatch[1];
+      let cache = svgGradCache.get(svg);
+      if (!cache) {
+        cache = new Map();
+        svgGradCache.set(svg, cache);
+      }
+      if (cache.has(gradId)) return cache.get(gradId);
+
+      let result = EMPTY;
       let gradEl = document.getElementById(gradId);
       if (!gradEl) {
         const safeId =
@@ -2273,14 +2358,17 @@
         }
         if (cnt > 0) {
           const avg = sum / cnt;
-          if (avg < 125) return BLACK;
-          if (avg > 150) return WHITE;
+          if (avg < 125) result = BLACK;
+          else if (avg > 150) result = WHITE;
         }
       }
       // 仅在无法查到渐变节点时才用完整单词匹配
-      if (/(black|dark)/i.test(gradId)) return BLACK;
-      if (/(white|light)/i.test(gradId)) return WHITE;
-      return EMPTY;
+      if (result === EMPTY) {
+        if (/(black|dark)/i.test(gradId)) result = BLACK;
+        else if (/(white|light)/i.test(gradId)) result = WHITE;
+      }
+      cache.set(gradId, result);
+      return result;
     }
 
     // 2. 纯色 fill（rgb / hex / color name）
@@ -2469,8 +2557,26 @@
     return isHullQinUseBoard ? readSvgUseBoardState(svg, geom) : readCircleBoardState(svg, geom);
   }
 
+  function getGamePageText() {
+    const body = document.body;
+    if (!body) return '';
+    const chunks = [];
+    for (const node of body.childNodes) {
+      if (node.nodeType === 1) {
+        if (node.id === 'wzq-ai-panel') continue;
+        const tag = node.tagName;
+        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT') continue;
+        const txt = typeof node.innerText === 'string' ? node.innerText : node.textContent;
+        if (txt) chunks.push(txt);
+      } else if (node.nodeType === 3 && node.nodeValue) {
+        chunks.push(node.nodeValue);
+      }
+    }
+    return chunks.join('\n');
+  }
+
   function detectGameStatus(state) {
-    const bodyText = document.body ? document.body.innerText : '';
+    const bodyText = getGamePageText();
     const compactText = bodyText.replace(/\s+/g, '');
     const isGameOver =
       /和棋|平局|黑棋胜|白棋胜|黑方胜|白方胜|黑棋获胜|白棋获胜|获胜|胜利|已结束|再来一局|重开,?我执黑/.test(
@@ -2654,9 +2760,15 @@
   // =========================================================
   // 5. MutationObserver 调度 + 异常熔断 + 后台预算
   // =========================================================
+  let boardObserverTimer = 0;
+
   function attachBoardObserver(svg) {
     if (!svg || svg === observedSvg) return;
     if (boardObserver) boardObserver.disconnect();
+    if (boardObserverTimer) {
+      clearTimeout(boardObserverTimer);
+      boardObserverTimer = 0;
+    }
     observedSvg = svg;
     boardObserver = new MutationObserver((mutations) => {
       const meaningful = mutations.some(
@@ -2664,13 +2776,19 @@
           Array.from(m.addedNodes).some((n) => !(n.dataset && n.dataset.wzqAiHint === '1')) ||
           Array.from(m.removedNodes).some((n) => !(n.dataset && n.dataset.wzqAiHint === '1'))
       );
-      if (meaningful) setTimeout(() => runStep(false), 60);
+      if (meaningful) {
+        if (boardObserverTimer) clearTimeout(boardObserverTimer);
+        boardObserverTimer = setTimeout(() => {
+          boardObserverTimer = 0;
+          if (!document.hidden) runStep(false);
+        }, 60);
+      }
     });
     boardObserver.observe(svg, { childList: true, subtree: true });
   }
 
   async function runPonder(state, game) {
-    if (!settings.ponder || !aiWorker || isThinking || isPondering || game.corrupted) return;
+    if (!settings.ponder || !aiWorker || isThinking || isPondering || game.corrupted || document.hidden) return;
     const pSig = `${state.total}_${state.blackCount}_${state.whiteCount}_${settings.mode}`;
     if (pSig === lastPonderSig || state.total < 2) return;
     lastPonderSig = pSig;
@@ -2684,7 +2802,7 @@
         modeCfg: MODES[settings.mode],
         modeId: settings.mode,
         forbiddenFlag: settings.renjuForbidden,
-        ponderMs: 240,
+        ponderMs: 120,
       });
       if (!isThinking && res && res.nodes > 0) {
         statsText = `后台预热完成（深${res.depth} ·${res.nodes.toLocaleString()}节点）`;
@@ -3469,8 +3587,13 @@
     initWorker();
     refreshUI();
     runStep(false);
-    setInterval(() => runStep(false), 500);
-    console.info('[五子棋 AI 助手 v4.1] 已加载：默认仅提示，可在右侧面板开启自动下棋。');
+    setInterval(() => {
+      if (!document.hidden) runStep(false);
+    }, 500);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) runStep(false);
+    });
+    console.info('[五子棋 AI 助手 v4.2] 已加载：默认仅提示，可在右侧面板开启自动下棋。');
   }
 
   boot();
